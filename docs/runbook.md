@@ -1,5 +1,7 @@
 # Runbook — SkyTech.ru
 
+Учебный раздел открывается на [localhost:3000/learning](http://localhost:3000/learning). Для существующей установки используйте действующую базу. [Руководство редактора](USER_GUIDE.md), [повторный импорт](migration/MIGRATION_PLAN.md) и [резервное копирование](DEPLOYMENT.md) описывают работу с закрытым контентом.
+
 Команды проверены в Windows PowerShell; в bash они те же.
 
 ## Требования
