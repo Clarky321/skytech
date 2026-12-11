@@ -8,6 +8,7 @@ import {
 
 export interface WorkflowSubject {
   status: ContentStatus;
+  sourceKey?: string | null;
   createdBy: string | null;
   draftRevisionId: string | null;
   publishedRevisionId: string | null;
@@ -63,9 +64,16 @@ export function allowedActions(actor: WorkflowActor, subject: WorkflowSubject): 
     if (status === 'draft' || status === 'review') actions.push('schedule');
     if (status === 'published' || status === 'scheduled') actions.push('unpublish');
     if (status !== 'archived') actions.push('archive');
-    if (status === 'archived') actions.push('restore');
+    if (status === 'archived') {
+      actions.push('restore');
+      if (
+        hasPermission(actor.role, 'content.delete') &&
+        (!subject.sourceKey || subject.sourceKey.startsWith('workspace:'))
+      )
+        actions.push('delete');
+    }
   }
-  return actions;
+  return subject.sourceKey ? actions.filter((a) => a !== 'publish' && a !== 'schedule') : actions;
 }
 
 export interface PublishableRevision {

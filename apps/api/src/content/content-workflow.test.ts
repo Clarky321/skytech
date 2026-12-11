@@ -63,8 +63,12 @@ describe('allowedActions', () => {
     ]);
   });
 
-  it('archived material is read-only until restored', () => {
-    expect(allowedActions(admin, subject('archived'))).toEqual(['restore']);
+  it('only an admin can permanently delete archived editorial material', () => {
+    expect(allowedActions(admin, subject('archived'))).toEqual(['restore', 'delete']);
+    expect(allowedActions(editor, subject('archived'))).toEqual(['restore']);
+    expect(allowedActions(admin, subject('archived', { sourceKey: 'academy:example' }))).toEqual([
+      'restore',
+    ]);
   });
 });
 

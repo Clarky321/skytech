@@ -49,6 +49,10 @@ export class PlatformModule implements OnApplicationShutdown {
             customAttributeKeys: { reqId: 'request_id' },
             redact: {
               paths: [
+                'req.url',
+                'req.query',
+                'req.params',
+                'req.headers.referer',
                 'req.headers.cookie',
                 'req.headers.authorization',
                 'res.headers["set-cookie"]',

@@ -1,4 +1,5 @@
 export * from './api.js';
+export * from './library.js';
 export * from './auth.js';
 export * from './authors.js';
 export * from './common.js';

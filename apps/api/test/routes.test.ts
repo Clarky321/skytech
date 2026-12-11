@@ -15,6 +15,7 @@ const PUBLIC_ROUTES = new Set([
   'GET /api/v1/categories/:slug',
   'GET /api/v1/tags/:slug',
   'GET /api/v1/authors/:slug',
+  'GET /api/v1/search',
   'GET /api/v1/articles',
   'GET /api/v1/articles/:slug',
   'GET /api/v1/pages/:slug',

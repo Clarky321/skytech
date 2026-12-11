@@ -6,8 +6,9 @@ import {
   type Tag,
   type TagInput,
   urls,
+  flattenCategories,
 } from '@skytech/contracts';
-import { asc, eq, inArray } from 'drizzle-orm';
+import { asc, eq, sql, inArray } from 'drizzle-orm';
 import { AuditService } from '../audit/audit.service.js';
 import type { AuthUser } from '../auth/decorators.js';
 import { ContentStatsService } from '../content/content-stats.service.js';
@@ -47,13 +48,24 @@ export class TaxonomyService {
       sortOrder: r.sortOrder,
       articleCount: counts.get(r.id) ?? 0,
     });
-    return rows
-      .filter((r) => r.parentId === null)
-      .map((root) => ({
-        ...toCategory(root),
-        path: urls.category([root.slug]),
-        children: rows.filter((c) => c.parentId === root.id).map(toCategory),
-      }));
+    const branch = (id: string | null, path: string[]): CategoryTreeNode[] =>
+      rows
+        .filter((r) => r.parentId === id)
+        .map((r) => {
+          const slugs = [...path, r.slug];
+          return { ...toCategory(r), path: urls.category(slugs), children: branch(r.id, slugs) };
+        });
+    return branch(null, []);
+  }
+
+  async searchIds(q: string) {
+    const matches = (name: typeof categories.name | typeof tags.name) =>
+      sql`strpos(lower(${name}),lower(${q})) > 0`;
+    const [cats, labels] = await Promise.all([
+      this.db.select({ id: categories.id }).from(categories).where(matches(categories.name)),
+      this.db.select({ id: tags.id }).from(tags).where(matches(tags.name)),
+    ]);
+    return { categories: cats.map((c) => c.id), tags: labels.map((t) => t.id) };
   }
 
   async categoriesByIds(
@@ -62,12 +74,22 @@ export class TaxonomyService {
   ): Promise<Map<string, CategoryWithPath>> {
     const unique = [...new Set(ids)];
     if (unique.length === 0) return new Map();
-    const rows = await tx.select().from(categories).where(inArray(categories.id, unique));
-    const parentIds = rows.map((r) => r.parentId).filter((id): id is string => id !== null);
-    const parents = parentIds.length
-      ? await tx.select().from(categories).where(inArray(categories.id, parentIds))
-      : [];
-    const parentById = new Map(parents.map((p) => [p.id, p]));
+    const all = await tx.select().from(categories);
+    const parentById = new Map(all.map((p) => [p.id, p]));
+    const rows = all.filter((r) => unique.includes(r.id));
+    const pathFor = (r: CategoryRow) => {
+      const slugs = [r.slug];
+      let id = r.parentId;
+      const seen = new Set([r.id]);
+      while (id) {
+        const p = parentById.get(id);
+        if (!p || seen.has(id)) throw new Error('Invalid category tree');
+        seen.add(id);
+        slugs.unshift(p.slug);
+        id = p.parentId;
+      }
+      return urls.category(slugs);
+    };
     return new Map(
       rows.map((r) => {
         const parent = r.parentId ? (parentById.get(r.parentId) ?? null) : null;
@@ -82,7 +104,7 @@ export class TaxonomyService {
             sortOrder: r.sortOrder,
             articleCount: 0,
             parent,
-            path: urls.category(parent ? [parent.slug, r.slug] : [r.slug]),
+            path: pathFor(r),
           },
         ];
       }),
@@ -95,11 +117,8 @@ export class TaxonomyService {
     if (!row) return null;
     const full = (await this.categoriesByIds([row.id])).get(row.id);
     if (!full) return null;
-    const children = await this.db
-      .select({ id: categories.id })
-      .from(categories)
-      .where(eq(categories.parentId, row.id));
-    return { ...full, childIds: children.map((c) => c.id) };
+    const node = flattenCategories(await this.categoryTree()).find((n) => n.id === row.id);
+    return { ...full, childIds: flattenCategories(node?.children ?? []).map((c) => c.id) };
   }
 
   async createCategory(
@@ -135,6 +154,7 @@ export class TaxonomyService {
     ip: string | null,
   ): Promise<CategoryRow> {
     return this.db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(79041002)`);
       const [before] = await tx
         .select()
         .from(categories)
@@ -187,28 +207,18 @@ export class TaxonomyService {
     });
   }
 
-  /** Depth ≤ 2: a parent must itself be a root, and a category with children cannot get a parent. */
   private async assertValidParent(tx: DbOrTx, parentId: string | null, selfId: string | null) {
     if (!parentId) return;
-    if (parentId === selfId) throw unprocessable('Категория не может быть родителем самой себя');
-    const [parent] = await tx.select().from(categories).where(eq(categories.id, parentId));
-    if (!parent)
-      throw unprocessable('Родительская категория не найдена', [
-        { path: 'parentId', message: 'Не найдена' },
-      ]);
-    if (parent.parentId) {
-      throw unprocessable('Допустимо только два уровня категорий', [
-        { path: 'parentId', message: 'Выберите категорию верхнего уровня' },
-      ]);
-    }
-    if (selfId) {
-      const [child] = await tx
-        .select({ id: categories.id })
-        .from(categories)
-        .where(eq(categories.parentId, selfId))
-        .limit(1);
-      if (child)
-        throw unprocessable('У категории есть подкатегории — она должна остаться верхнего уровня');
+    const rows = await tx
+      .select({ id: categories.id, parent: categories.parentId })
+      .from(categories);
+    const parents = new Map(rows.map((r) => [r.id, r.parent]));
+    const seen = new Set(selfId ? [selfId] : []);
+    let id: string | null = parentId;
+    while (id) {
+      if (seen.has(id) || !parents.has(id)) throw unprocessable('Недопустимый родитель категории');
+      seen.add(id);
+      id = parents.get(id) ?? null;
     }
   }
 

@@ -1,5 +1,17 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Put, Query, Res } from '@nestjs/common';
 import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Put,
+  Query,
+  Res,
+} from '@nestjs/common';
+import {
+  flattenCategories,
   type AdminContentDetail,
   type AdminContentListItem,
   type ArticleCard,
@@ -153,6 +165,18 @@ export class ContentAdminController {
     return this.content.unpublish(user, id, body.version, ip);
   }
 
+  @Delete(':id')
+  @HttpCode(204)
+  @RequirePermission('content.delete')
+  remove(
+    @CurrentUser() user: AuthUser,
+    @Param('id', idPipe) id: string,
+    @Body(versionPipe) body: VersionedActionInput,
+    @ClientIp() ip: string | null,
+  ) {
+    return this.content.deleteArchived(user, id, body.version, ip);
+  }
+
   @Post(':id/archive')
   @HttpCode(200)
   @RequirePermission('content.publish')
@@ -237,7 +261,9 @@ export class ContentPublicController {
     const category = await this.taxonomy.categoryBySlug(slug);
     if (!category) throw notFound('Категория не найдена');
     const tree = await this.taxonomy.categoryTree();
-    const root = tree.find((c) => c.id === (category.parentId ?? category.id));
+    const nodes = flattenCategories(tree);
+    const node = nodes.find((c) => c.id === category.id);
+    const parent = nodes.find((c) => c.id === category.parentId);
     return {
       id: category.id,
       name: category.name,
@@ -245,9 +271,9 @@ export class ContentPublicController {
       description: category.description,
       path: category.path,
       parent: category.parent
-        ? { name: category.parent.name, slug: category.parent.slug, path: root?.path ?? '' }
+        ? { name: category.parent.name, slug: category.parent.slug, path: parent?.path ?? '' }
         : null,
-      children: category.parentId ? [] : (root?.children ?? []),
+      children: node?.children ?? [],
     };
   }
 

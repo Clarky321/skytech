@@ -1,7 +1,8 @@
-import type { SkyDocument, TocItem } from '@skytech/contracts';
+import type { LibraryMeta, SkyDocument, TocItem } from '@skytech/contracts';
 import { sql } from 'drizzle-orm';
 import {
   type AnyPgColumn,
+  check,
   index,
   integer,
   jsonb,
@@ -35,6 +36,10 @@ export const content = pgTable(
   {
     id: uuid().primaryKey().defaultRandom(),
     type: contentType().notNull(),
+    sourceKey: text().unique(),
+    library: jsonb().$type<LibraryMeta>(),
+    importHash: text(),
+    importedRevisionId: uuid(),
     status: contentStatus().notNull().default('draft'),
     /** Slug of the current draft (unique per type, so drafts cannot collide either). */
     slug: text().notNull(),
@@ -54,6 +59,10 @@ export const content = pgTable(
     updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    check(
+      'library_private',
+      sql`${t.sourceKey} is null or (${t.library} is not null and ${t.publishedRevisionId} is null and ${t.status} not in ('published','scheduled'))`,
+    ),
     uniqueIndex('content_type_slug_uq').on(t.type, t.slug),
     uniqueIndex('content_type_published_slug_uq')
       .on(t.type, t.publishedSlug)
@@ -100,7 +109,17 @@ export const contentRevisions = pgTable(
     createdBy: uuid().references(() => users.id, { onDelete: 'set null' }),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index().on(t.contentId, t.createdAt)],
+  (t) => [
+    index().on(t.contentId, t.createdAt),
+    index('revision_search_gin').using(
+      'gin',
+      sql`to_tsvector('russian'::regconfig,${t.title} || ' ' || ${t.excerpt} || ' ' || ${t.plainText})`,
+    ),
+    index('revision_literal_trgm').using(
+      'gin',
+      sql`lower(${t.title} || ' ' || ${t.excerpt} || ' ' || ${t.plainText}) gin_trgm_ops`,
+    ),
+  ],
 );
 
 /** Tags of the *published* revision, for public tag listings. */

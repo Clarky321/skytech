@@ -8,6 +8,7 @@ const EXPECTED: Record<Permission, Role[]> = {
   'content.edit_own': ['admin', 'editor', 'author'],
   'content.edit_any': ['admin', 'editor'],
   'content.submit': ['admin', 'editor', 'author'],
+  'content.delete': ['admin'],
   'content.publish': ['admin', 'editor'],
   'taxonomy.manage': ['admin', 'editor'],
   'authors.manage': ['admin', 'editor'],

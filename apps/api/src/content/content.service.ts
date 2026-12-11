@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { renderDocument } from '@skytech/content-render';
 import {
@@ -12,6 +13,7 @@ import {
   type CreateContentInput,
   DOCUMENT_SCHEMA_VERSION,
   EMPTY_DOCUMENT,
+  templates,
   hasPermission,
   type Paginated,
   RESERVED_PAGE_SLUGS,
@@ -166,20 +168,56 @@ export class ContentService {
     input: CreateContentInput,
     ip: string | null,
   ): Promise<AdminContentDetail> {
-    if (!hasPermission(user.role, 'content.create')) throw forbidden();
+    if (
+      !hasPermission(user.role, 'content.create') ||
+      (input.staffOnly && !hasPermission(user.role, 'content.edit_any'))
+    )
+      throw forbidden();
     const row = await this.db.transaction(async (tx) => {
       const ownAuthor = await this.authors.byUserId(user.id, tx);
       const slug = await this.freeSlug(tx, input.type, slugify(input.title) || 'novyy-material');
+      const key = randomUUID();
+      const library = input.staffOnly
+        ? {
+            source: 'workspace' as const,
+            key,
+            order: 0,
+            path: [],
+            files: [],
+            kind: 'page' as const,
+            difficulty: '',
+            sourceVersion: '1',
+            sourceTitle: input.title || slug,
+          }
+        : null;
       const [created] = await tx
         .insert(content)
-        .values({ type: input.type, slug, createdBy: user.id })
+        .values({
+          type: input.type,
+          slug,
+          createdBy: user.id,
+          library,
+          sourceKey: library ? 'workspace:' + key : null,
+        })
         .returning();
       if (!created) throw new Error('content insert returned no row');
       const draft: ContentDraft = {
         title: input.title,
         slug,
         excerpt: '',
-        body: EMPTY_DOCUMENT,
+        body: input.template
+          ? {
+              type: 'doc',
+              content: templates[input.template].flatMap((title) => [
+                {
+                  type: 'heading' as const,
+                  attrs: { level: 2 as const },
+                  content: [{ type: 'text' as const, text: title }],
+                },
+                { type: 'paragraph' as const },
+              ]),
+            }
+          : EMPTY_DOCUMENT,
         categoryId: null,
         tagIds: [],
         authorId: input.type === 'article' ? (ownAuthor?.id ?? null) : null,
@@ -222,6 +260,9 @@ export class ContentService {
         .update(content)
         .set({
           slug: draft.slug,
+          ...(current.library && !current.library.sourceTitle
+            ? { library: { ...current.library, sourceTitle: previous.title } }
+            : {}),
           draftRevisionId: revision.id,
           version: current.version + 1,
           updatedAt: new Date(),
@@ -402,6 +443,21 @@ export class ContentService {
       });
       if (!done) return published;
     }
+  }
+
+  async deleteArchived(user: AuthUser, id: string, version: number, ip: string | null) {
+    await this.mutate(user, id, version, 'delete', async (tx, row) => {
+      await this.audit.record(tx, {
+        actorUserId: user.id,
+        entityId: id,
+        entityType: 'content',
+        action: 'content.delete',
+        diff: { slug: row.slug, status: row.status },
+        ip,
+      });
+      await tx.delete(content).where(eq(content.id, id));
+      return row;
+    });
   }
 
   // --------------------------------------------------------------- internals
@@ -610,6 +666,8 @@ export class ContentService {
     const authors = await this.authors.byIds(draft.authorId ? [draft.authorId] : [], tx);
 
     const errors: { path: string; message: string }[] = [];
+    if (row.sourceKey && (draft.coverMediaId || bodyMediaIds.length))
+      throw unprocessable('Используйте защищённые вложения библиотеки');
     if (draft.categoryId && !categories.has(draft.categoryId)) {
       errors.push({ path: 'categoryId', message: 'Категория не найдена' });
     }
@@ -781,6 +839,7 @@ export class ContentService {
         seoTitle: revision.seoTitle,
         seoDescription: revision.seoDescription,
       },
+      privateLibrary: row.sourceKey !== null,
       draftRevisionId: revision.id,
       publishedRevisionId: row.publishedRevisionId,
       publishedSlug: row.publishedSlug,

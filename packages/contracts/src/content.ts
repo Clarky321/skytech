@@ -24,11 +24,14 @@ export const CONTENT_ACTIONS = [
   'unpublish',
   'archive',
   'restore',
+  'delete',
 ] as const;
 export type ContentAction = (typeof CONTENT_ACTIONS)[number];
 
 /** Top-level slugs that a `page` cannot take because the site already routes them. */
 export const RESERVED_PAGE_SLUGS = [
+  'learning-access',
+  'learning',
   'admin',
   'api',
   'articles',
@@ -52,7 +55,30 @@ export const contentListQuerySchema = pageQuerySchema.extend({
 });
 export type ContentListQuery = z.infer<typeof contentListQuerySchema>;
 
+export const templates = {
+  'Техническая статья': ['Задача', 'Решение', 'Проверка результата'],
+  'Пошаговая инструкция': ['Перед началом', 'Порядок действий', 'Проверка'],
+  'Практическая работа': ['Цель', 'Оборудование', 'Задание', 'Самопроверка'],
+  'Учебное пособие': ['Теория', 'Примеры', 'Проверка знаний'],
+  'Справочник команд': ['Назначение', 'Синтаксис', 'Параметры', 'Примеры', 'Ограничения'],
+  Troubleshooting: [
+    'Описание проблемы',
+    'Симптомы',
+    'Окружение',
+    'Возможные причины',
+    'Диагностика',
+    'Решение',
+    'Проверка результата',
+    'Профилактика',
+    'Полезные ссылки',
+  ],
+  Заметка: ['Наблюдение', 'Вывод'],
+  'Запись IT-блога': ['Контекст', 'Опыт', 'Выводы'],
+} as const;
+export type MaterialTemplate = keyof typeof templates;
 export const createContentSchema = z.object({
+  staffOnly: z.boolean().optional(),
+  template: z.enum(Object.keys(templates) as [MaterialTemplate, ...MaterialTemplate[]]).optional(),
   type: z.enum(CONTENT_TYPES),
   title: z.string().trim().max(200).default(''),
 });
@@ -127,6 +153,7 @@ export interface AdminContentListItem {
 }
 
 export interface AdminContentDetail {
+  privateLibrary?: boolean;
   id: string;
   type: ContentType;
   status: ContentStatus;

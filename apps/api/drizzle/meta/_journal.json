@@ -8,6 +8,20 @@
       "when": 1794151386847,
       "tag": "0000_initial_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796941115229,
+      "tag": "0001_private_library",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796982724208,
+      "tag": "0002_library_search",
+      "breakpoints": true
     }
   ]
 }

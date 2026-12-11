@@ -295,6 +295,9 @@ function applyMarks(text: string, marks: readonly DocMark[], ctx: RenderContext)
   }
   // Link is always the outermost wrapper.
   if (link) {
+    if (/^\/api\/admin\/library\/files\/[a-f0-9]{64}\/image$/.test(link.attrs.href)) {
+      el = h('img', { src: link.attrs.href, alt: text, loading: 'lazy' });
+    }
     const external = isExternal(link.attrs.href, ctx.options.siteOrigin);
     el = h('a', { href: link.attrs.href, rel: external ? 'noopener noreferrer' : undefined }, [el]);
   }

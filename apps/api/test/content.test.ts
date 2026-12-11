@@ -83,6 +83,20 @@ async function saveDraft(
 }
 
 describe('authoring flow', () => {
+  it('only permanently deletes an archived editorial draft at its current version and keeps the audit', async () => {
+    const admin = await signedIn(ctx, 'admin');
+    const item = await createArticle(admin);
+    const url = '/api/admin/content/' + item.id;
+    await admin.delete(url).send({ version: item.version }).expect(403);
+    const archived = (await admin.post(url + '/archive', { version: item.version }).expect(200))
+      .body as AdminContentDetail;
+    await editor.delete(url).send({ version: archived.version }).expect(403);
+    await admin.delete(url).send({ version: item.version }).expect(409);
+    await admin.delete(url).send({ version: archived.version }).expect(204);
+    await admin.get(url).expect(404);
+    const entries = await ctx.db.select().from(auditLog).where(eq(auditLog.entityId, item.id));
+    expect(entries.some((entry) => entry.action === 'content.delete')).toBe(true);
+  });
   it('create → save → reopen → publish → visible on the public API', async () => {
     const created = await createArticle(editor, 'Диагностика DNS в Windows Server');
     expect(created.status).toBe('draft');
@@ -408,17 +422,26 @@ describe('scheduling', () => {
 });
 
 describe('taxonomy rules', () => {
-  it('limits categories to two levels and protects categories in use', async () => {
+  it('supports nested categories, rejects cycles and protects categories in use', async () => {
     const child = await editor
       .post('/api/admin/categories', { name: 'MikroTik', slug: 'mikrotik', parentId: categoryId })
       .expect(201);
-    await editor
+    const deep = await editor
       .post('/api/admin/categories', {
         name: 'Deep',
         slug: 'deep',
         parentId: child.body.id as string,
       })
+      .expect(201);
+    await editor
+      .put('/api/admin/categories/' + categoryId, {
+        name: 'Root',
+        slug: 'root',
+        parentId: deep.body.id as string,
+      })
       .expect(422);
+    const lookup = await ctx.http().get('/api/v1/categories/deep').expect(200);
+    expect(lookup.body.path).toMatch(/\/mikrotik\/deep$/);
     await editor.delete(`/api/admin/categories/${categoryId}`).expect(409); // has a child
 
     const created = await createArticle(editor);

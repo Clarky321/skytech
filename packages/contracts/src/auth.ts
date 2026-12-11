@@ -26,6 +26,7 @@ export const PERMISSIONS = {
   'media.upload': ['admin', 'editor', 'author'],
   'media.delete': ['admin', 'editor'],
   'users.manage': ['admin'],
+  'content.delete': ['admin'],
   'audit.read': ['admin'],
 } as const satisfies Record<string, readonly Role[]>;
 

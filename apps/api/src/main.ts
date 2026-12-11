@@ -15,7 +15,7 @@ async function bootstrap(): Promise<void> {
   });
   app.useLogger(app.get(Logger));
   configureApp(app);
-  await app.listen(config.API_PORT);
+  await app.listen(config.API_PORT, config.API_BIND_ADDRESS);
   app.get(Logger).log(`API listening on http://localhost:${String(config.API_PORT)}`);
 }
 

@@ -1,5 +1,6 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { API_ROOT } from '@skytech/contracts';
+import type { Request, Response, NextFunction } from 'express';
 import { ProblemDetailsFilter } from './platform/problem.filter.js';
 
 /**
@@ -8,6 +9,11 @@ import { ProblemDetailsFilter } from './platform/problem.filter.js';
  */
 export function configureApp<T extends NestExpressApplication>(app: T): T {
   app.setGlobalPrefix(API_ROOT);
+  app.use('/api/admin', (_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    next();
+  });
   app.useGlobalFilters(new ProblemDetailsFilter());
   // Documents can be large; everything else is small. Uploads use multipart (own limit).
   app.useBodyParser('json', { limit: '2mb' });

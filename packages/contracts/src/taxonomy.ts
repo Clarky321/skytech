@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import { slugSchema } from './common.js';
 
-export const CATEGORY_MAX_DEPTH = 2;
+export function flattenCategories(tree: readonly CategoryTreeNode[]): CategoryTreeNode[] {
+  return tree.flatMap((node) => [node, ...flattenCategories(node.children)]);
+}
 
 export const categoryInputSchema = z.object({
   name: z.string().trim().min(1).max(120),
@@ -24,7 +26,7 @@ export interface Category {
 }
 
 export interface CategoryTreeNode extends Category {
-  children: Category[];
+  children: CategoryTreeNode[];
   /** `/category/{slug}` or `/category/{parent}/{slug}`. */
   path: string;
 }
