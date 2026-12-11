@@ -2,6 +2,7 @@ import { type ArticleFull, urls } from '@skytech/contracts';
 import { CalendarIcon, RefreshCwIcon, UserIcon } from 'lucide-react';
 import Link from 'next/link';
 import { formatDate } from '@/lib/utils';
+import { PrintButton } from './library-controls';
 import { ArticleBody } from './article-body';
 import { ArticleRow, ReadingTime } from './article-card';
 import { MediaImage } from './media-image';
@@ -81,6 +82,7 @@ export function ArticleView({ article }: { article: ArticleFull }) {
           ) : null}
 
           <div className="mt-8 max-w-3xl">
+            <PrintButton />
             <ArticleBody html={article.html} />
           </div>
 

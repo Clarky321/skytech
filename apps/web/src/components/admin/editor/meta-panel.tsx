@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  flattenCategories,
   type Author,
   type CategoryTreeNode,
   type ContentDraft,
@@ -55,6 +56,7 @@ export function MetaPanel({
   tags,
   authors,
   slugLocked,
+  privateLibrary = false,
   onTagCreated,
 }: {
   type: ContentType;
@@ -66,6 +68,7 @@ export function MetaPanel({
   authors: Author[];
   /** Published materials keep their slug unless changed explicitly (a 301 will be created). */
   slugLocked: boolean;
+  privateLibrary?: boolean;
   onTagCreated: (tag: Tag) => void;
 }) {
   const { mediaSrc } = useAdmin();
@@ -123,15 +126,10 @@ export function MetaPanel({
                 }}
               >
                 <option value="">— Не выбрана —</option>
-                {categories.map((c) => (
-                  <optgroup key={c.id} label={c.name}>
-                    <option value={c.id}>{c.name}</option>
-                    {c.children.map((child) => (
-                      <option key={child.id} value={child.id}>
-                        {c.name} › {child.name}
-                      </option>
-                    ))}
-                  </optgroup>
+                {flattenCategories(categories).map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.parentId ? c.path + ' · ' + c.name : c.name}
+                  </option>
                 ))}
               </NativeSelect>
             </Field>
@@ -165,59 +163,65 @@ export function MetaPanel({
         ) : null}
       </Section>
 
-      <Section title="Обложка">
-        {cover ? (
-          <div className="group relative overflow-hidden rounded-lg border bg-muted">
-            {/* eslint-disable-next-line @next/next/no-img-element -- media from S3 */}
-            <img src={mediaSrc(cover)} alt="Обложка" className="aspect-video w-full object-cover" />
-            <div className="absolute top-2 right-2 flex gap-1">
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => {
-                  setCoverPicker(true);
-                }}
-              >
-                Заменить
-              </Button>
-              <Button
-                size="icon-sm"
-                variant="secondary"
-                aria-label="Убрать обложку"
-                onClick={() => {
-                  setCover(null);
-                  onChange({ coverMediaId: null });
-                }}
-              >
-                <XIcon />
-              </Button>
+      {!privateLibrary && (
+        <Section title="Обложка">
+          {cover ? (
+            <div className="group relative overflow-hidden rounded-lg border bg-muted">
+              {/* eslint-disable-next-line @next/next/no-img-element -- media from S3 */}
+              <img
+                src={mediaSrc(cover)}
+                alt="Обложка"
+                className="aspect-video w-full object-cover"
+              />
+              <div className="absolute top-2 right-2 flex gap-1">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    setCoverPicker(true);
+                  }}
+                >
+                  Заменить
+                </Button>
+                <Button
+                  size="icon-sm"
+                  variant="secondary"
+                  aria-label="Убрать обложку"
+                  onClick={() => {
+                    setCover(null);
+                    onChange({ coverMediaId: null });
+                  }}
+                >
+                  <XIcon />
+                </Button>
+              </div>
             </div>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => {
-              setCoverPicker(true);
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setCoverPicker(true);
+              }}
+              className="flex aspect-video flex-col items-center justify-center gap-2 rounded-lg border border-dashed text-sm text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
+            >
+              <ImagePlusIcon className="size-6" />
+              Выбрать обложку
+            </button>
+          )}
+          {errors.coverMediaId ? (
+            <p className="text-xs text-destructive">{errors.coverMediaId}</p>
+          ) : null}
+          <MediaPicker
+            open={coverPicker}
+            onOpenChange={setCoverPicker}
+            title="Обложка материала"
+            onSelect={(media) => {
+              setCover(media);
+              onChange({ coverMediaId: media.id });
             }}
-            className="flex aspect-video flex-col items-center justify-center gap-2 rounded-lg border border-dashed text-sm text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
-          >
-            <ImagePlusIcon className="size-6" />
-            Выбрать обложку
-          </button>
-        )}
-        {errors.coverMediaId ? (
-          <p className="text-xs text-destructive">{errors.coverMediaId}</p>
-        ) : null}
-        <MediaPicker
-          open={coverPicker}
-          onOpenChange={setCoverPicker}
-          title="Обложка материала"
-          onSelect={(media) => {
-            setCover(media);
-            onChange({ coverMediaId: media.id });
-          }}
-        />
-      </Section>
+          />
+        </Section>
+      )}
 
       <Section title="SEO">
         <div className="grid gap-1.5">

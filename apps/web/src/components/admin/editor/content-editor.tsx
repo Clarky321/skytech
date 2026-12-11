@@ -101,6 +101,7 @@ export function ContentEditor({
   const editorRef = useRef<Editor | null>(null);
   /** Incremented on every local change; a save only marks "clean" if nothing changed meanwhile. */
   const changes = useRef(0);
+  const acknowledged = useRef(0);
   const savingRef = useRef<Promise<AdminContentDetail | null> | null>(null);
   // While the slug follows the title automatically (never published, not edited by hand).
   const slugAuto = useRef(
@@ -123,6 +124,7 @@ export function ContentEditor({
     setSave((s) => (s.kind === 'conflict' ? s : { kind: 'dirty' }));
     window.clearTimeout(backupTimer.current);
     backupTimer.current = window.setTimeout(() => {
+      if (detailRef.current.privateLibrary) return;
       writeBackup(detailRef.current.id, {
         draft: currentDraft(),
         version: detailRef.current.version,
@@ -162,6 +164,7 @@ export function ContentEditor({
 
   // Offer an unsaved local copy from a previous session (crash, closed tab, conflict).
   useEffect(() => {
+    if (initial.privateLibrary) return;
     const found = readBackup(initial.id);
     // localStorage exists only in the browser, so this must run after hydration.
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of browser storage
@@ -181,7 +184,9 @@ export function ContentEditor({
     if (error instanceof ApiError && error.code === 'version_conflict') {
       setSave({ kind: 'conflict' });
       toast.error('Материал изменён в другом окне', {
-        description: 'Ваши правки сохранены локально. Обновите страницу.',
+        description: detailRef.current.privateLibrary
+          ? 'Скопируйте свои правки перед обновлением страницы.'
+          : 'Ваши правки сохранены локально. Обновите страницу.',
       });
       return;
     }
@@ -207,6 +212,8 @@ export function ContentEditor({
           method: 'PUT',
           body: { ...currentDraft(), version: detailRef.current.version },
         });
+        detailRef.current = next;
+        acknowledged.current = startedAt;
         setDetail(next);
         setErrors({});
         // "Saved" only after the server confirmed, and only if nothing was typed meanwhile.
@@ -229,9 +236,29 @@ export function ContentEditor({
   }, [currentDraft, handleError]);
 
   const ensureSaved = useCallback(async () => {
-    if (save.kind === 'clean') return detailRef.current;
-    return saveDraft();
+    if (save.kind === 'conflict') return null;
+    while (acknowledged.current !== changes.current || savingRef.current) {
+      if (!(await saveDraft())) return null;
+    }
+    return detailRef.current;
   }, [save.kind, saveDraft]);
+
+  useEffect(() => {
+    if (save.kind !== 'dirty' || !canEdit || busyAction) return;
+    const timer = window.setTimeout(() => {
+      void saveDraft();
+    }, 5000);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [save, canEdit, busyAction, saveDraft]);
+
+  useEffect(
+    () => () => {
+      window.clearTimeout(backupTimer.current);
+    },
+    [],
+  );
 
   // ---- workflow actions -----------------------------------------------------------------
   const runAction = useCallback(
@@ -461,6 +488,32 @@ export function ContentEditor({
                     {detail.status === 'scheduled' ? 'Отменить планирование' : 'Снять с публикации'}
                   </DropdownMenuItem>
                 ) : null}
+                {allowed.includes('delete') && (
+                  <DropdownMenuItem
+                    destructive
+                    onSelect={() => {
+                      if (
+                        !window.confirm('Удалить архивный материал вместе со всеми его ревизиями?')
+                      )
+                        return;
+                      void api('/admin/content/' + detail.id, {
+                        method: 'DELETE',
+                        body: { version: detail.version },
+                      })
+                        .then(() => {
+                          clearBackup(detail.id);
+                          window.location.assign(
+                            isArticle ? '/admin/content' : '/admin/content?type=page',
+                          );
+                        })
+                        .catch((err: unknown) => {
+                          handleError(err, 'Не удалось удалить материал');
+                        });
+                    }}
+                  >
+                    Удалить окончательно
+                  </DropdownMenuItem>
+                )}
                 {allowed.includes('restore') ? (
                   <DropdownMenuItem
                     onSelect={() => void runAction('restore', 'Восстановлено в черновики')}
@@ -473,7 +526,12 @@ export function ContentEditor({
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
                       destructive
-                      onSelect={() => void runAction('archive', 'Перемещено в архив')}
+                      onSelect={() => {
+                        if (
+                          window.confirm('Переместить материал в архив и убрать его из просмотра?')
+                        )
+                          void runAction('archive', 'Перемещено в архив');
+                      }}
                     >
                       <ArchiveIcon /> В архив
                     </DropdownMenuItem>
@@ -498,7 +556,9 @@ export function ContentEditor({
           >
             Обновить страницу
           </button>{' '}
-          — после обновления можно будет восстановить локальную копию.
+          {detail.privateLibrary
+            ? '— скопируйте свои правки перед обновлением.'
+            : '— после обновления можно будет восстановить локальную копию.'}
         </Banner>
       ) : null}
       {backup ? (
@@ -577,6 +637,7 @@ export function ContentEditor({
             />
           </div>
           <BlockEditor
+            privateLibrary={!!detail.privateLibrary}
             initialContent={initial.draft.body}
             onChange={onBodyChange}
             onReady={onEditorReady}
@@ -608,6 +669,7 @@ export function ContentEditor({
               categories={categories}
               tags={tags}
               authors={authors}
+              privateLibrary={!!detail.privateLibrary}
               slugLocked={detail.publishedSlug !== null}
               onTagCreated={(tag) => {
                 setTags((t) => [...t, tag].sort((a, b) => a.name.localeCompare(b.name, 'ru')));

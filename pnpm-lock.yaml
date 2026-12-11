@@ -299,6 +299,9 @@ importers:
       '@skytech/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@skytech/tools-core':
+        specifier: workspace:*
+        version: link:../../packages/tools-core
       '@tiptap/core':
         specifier: 3.33.0
         version: 3.33.0(@tiptap/pm@3.33.0)

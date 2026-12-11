@@ -3,6 +3,7 @@
 @import '../styles/article.css';
 @import '../styles/code.css';
 @import '../styles/editor.css';
+@import '../styles/library.css';
 
 @custom-variant dark (&:where(.dark, .dark *));
 

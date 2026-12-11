@@ -1,6 +1,7 @@
 import {
   type ArticleCard as Card,
   type Category,
+  type ArticleLookup,
   type Paginated,
   SLUG_PATTERN,
 } from '@skytech/contracts';
@@ -11,6 +12,8 @@ import { cache } from 'react';
 import { ArticleCard } from '@/components/site/article-card';
 import { Breadcrumbs, PageHeading, Pagination } from '@/components/site/navigation';
 import { EmptyState } from '@/components/ui/misc';
+import { PrintButton } from '@/components/site/library-controls';
+import { ArticleBody } from '@/components/site/article-body';
 import { publicApi } from '@/lib/api/server';
 import { parsePage } from '@/lib/utils';
 
@@ -24,6 +27,51 @@ interface CategoryPage {
   children: Category[];
 }
 
+async function PrintableCategory({ category }: { category: CategoryPage }) {
+  const papers: Extract<ArticleLookup, { kind: 'article' }>[] = [];
+  let page = 1;
+  for (;;) {
+    const list = await publicApi<Paginated<Card>>(
+      '/v1/articles?' +
+        new URLSearchParams({
+          category: category.slug,
+          page: String(page),
+          pageSize: '24',
+        }).toString(),
+    );
+    if (!list?.items.length) break;
+    for (let offset = 0; offset < list.items.length; offset += 6) {
+      const details = await Promise.all(
+        list.items
+          .slice(offset, offset + 6)
+          .map((card) => publicApi<ArticleLookup>('/v1/articles/' + card.slug)),
+      );
+      for (const result of details) if (result?.kind === 'article') papers.push(result);
+    }
+    if (page * 24 >= list.total) break;
+    page++;
+  }
+  return (
+    <main className="print-reader">
+      <header className="library-heading">
+        <h1>{category.name}</h1>
+        <PrintButton />
+      </header>
+      {papers.length ? (
+        papers.map(({ article }) => (
+          <article key={article.id}>
+            <h2>{article.title}</h2>
+            <p>{article.excerpt}</p>
+            <ArticleBody html={article.html} />
+          </article>
+        ))
+      ) : (
+        <EmptyState title="В этом разделе пока нет статей" />
+      )}
+    </main>
+  );
+}
+
 const PAGE_SIZE = 12;
 const load = cache(async (slug: string) => publicApi<CategoryPage>(`/v1/categories/${slug}`));
 
@@ -34,7 +82,7 @@ type Props = {
 
 /** `/category/{slug}` or `/category/{parent}/{slug}`; the last segment identifies the category. */
 async function resolve(path: string[]) {
-  if (path.length === 0 || path.length > 2 || !path.every((s) => SLUG_PATTERN.test(s))) return null;
+  if (path.length === 0 || !path.every((s) => SLUG_PATTERN.test(s))) return null;
   const category = await load(path[path.length - 1] ?? '');
   return category;
 }
@@ -56,7 +104,9 @@ export default async function CategoryPageView({ params, searchParams }: Props) 
   // Canonical path (e.g. /category/mikrotik → /category/networks/mikrotik).
   if (`/category/${path.join('/')}` !== category.path) permanentRedirect(category.path);
 
-  const page = parsePage((await searchParams).page);
+  const query = await searchParams;
+  if (query.print === '1') return <PrintableCategory category={category} />;
+  const page = parsePage(query.page);
   const data = await publicApi<Paginated<Card>>(
     `/v1/articles?category=${category.slug}&page=${String(page)}&pageSize=${String(PAGE_SIZE)}`,
   );
@@ -71,6 +121,9 @@ export default async function CategoryPageView({ params, searchParams }: Props) 
       />
       <div className="mt-6">
         <PageHeading eyebrow="Раздел" title={category.name} description={category.description} />
+        <Link className="reader-action mt-4" href={category.path + '?print=1'}>
+          Версия раздела для печати
+        </Link>
       </div>
       {category.children.length > 0 ? (
         <div className="mt-6 flex flex-wrap gap-2">

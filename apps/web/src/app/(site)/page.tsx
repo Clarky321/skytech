@@ -28,6 +28,25 @@ export default async function HomePage() {
         </p>
       </section>
 
+      <nav className="portal-sections" aria-label="Рабочие разделы">
+        {(
+          [
+            ['/articles', 'База знаний', 'Статьи и инструкции'],
+            ['/learning', 'Обучение', 'Модули и проверка знаний'],
+            ['/learning?view=practicum', 'Яндекс Практикум', 'Дерево материалов'],
+            ['/learning?view=commands', 'Команды', 'Синтаксис и примеры'],
+            ['/tools', 'Инструменты', 'Расчёты и модели'],
+            ['/learning?view=labs', 'Лаборатории', 'Практические задания'],
+            ['/learning?view=favorites', 'Избранное', 'Сохранённые материалы'],
+            ['/learning?view=resume', 'Продолжить чтение', 'Последний материал'],
+          ] as const
+        ).map(([href, name, desc]) => (
+          <Link key={href} href={href}>
+            <strong>{name}</strong>
+            <small>{desc}</small>
+          </Link>
+        ))}
+      </nav>
       <section className="py-10" aria-labelledby="latest">
         <div className="mb-6 flex items-end justify-between gap-4">
           <h2 id="latest" className="text-2xl font-bold tracking-tight">

@@ -30,6 +30,7 @@ import {
 import { toast } from '@/components/ui/toaster';
 import { api } from '@/lib/api/client';
 import { cn } from '@/lib/utils';
+import { useAdmin } from './admin-context';
 
 interface NavItem {
   href: string;
@@ -58,6 +59,18 @@ const NAV: { title?: string; items: NavItem[] }[] = [
         label: 'Страницы',
         icon: NotebookTextIcon,
         match: (p, t) => p.startsWith('/admin/content') && t === 'page',
+      },
+      {
+        href: '/learning',
+        label: 'Учебная библиотека',
+        icon: NotebookTextIcon,
+        match: (p) => p.startsWith('/learning'),
+      },
+      {
+        href: '/admin/imports',
+        label: 'Журнал импорта',
+        icon: FolderTreeIcon,
+        match: (p) => p === '/admin/imports',
       },
       {
         href: '/admin/media',
@@ -105,6 +118,7 @@ const NAV: { title?: string; items: NavItem[] }[] = [
 
 export function AdminSidebar({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
+  const { can } = useAdmin();
   const type = useSearchParams().get('type');
   return (
     <nav
@@ -119,28 +133,36 @@ export function AdminSidebar({ onNavigate }: { onNavigate?: () => void }) {
             </p>
           ) : null}
           <ul className="grid gap-0.5">
-            {group.items.map((item) => {
-              const active = item.match(pathname, type);
-              const Icon = item.icon;
-              return (
-                <li key={item.href}>
-                  <Link
-                    href={item.href}
-                    onClick={onNavigate}
-                    aria-current={active ? 'page' : undefined}
-                    className={cn(
-                      'flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm transition-colors',
-                      active
-                        ? 'bg-accent font-medium text-accent-foreground'
-                        : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-                    )}
-                  >
-                    <Icon className="size-4" />
-                    {item.label}
-                  </Link>
-                </li>
-              );
-            })}
+            {group.items
+              .filter((item) =>
+                item.href === '/admin/imports'
+                  ? can('audit.read')
+                  : item.href === '/learning'
+                    ? can('content.edit_any')
+                    : true,
+              )
+              .map((item) => {
+                const active = item.match(pathname, type);
+                const Icon = item.icon;
+                return (
+                  <li key={item.href}>
+                    <Link
+                      href={item.href}
+                      onClick={onNavigate}
+                      aria-current={active ? 'page' : undefined}
+                      className={cn(
+                        'flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm transition-colors',
+                        active
+                          ? 'bg-accent font-medium text-accent-foreground'
+                          : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                      )}
+                    >
+                      <Icon className="size-4" />
+                      {item.label}
+                    </Link>
+                  </li>
+                );
+              })}
           </ul>
         </div>
       ))}

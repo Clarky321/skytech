@@ -63,10 +63,12 @@ async function uploadAndInsert(view: EditorView, files: File[], at?: number) {
  */
 export function BlockEditor({
   initialContent,
+  privateLibrary = false,
   onChange,
   onReady,
 }: {
   initialContent: SkyDocument;
+  privateLibrary?: boolean;
   onChange: (doc: SkyDocument) => void;
   onReady?: (editor: Editor) => void;
 }) {
@@ -83,8 +85,8 @@ export function BlockEditor({
         requestImage: () => {
           setPickerOpen(true);
         },
-      }),
-    [],
+      }).filter((block) => !privateLibrary || block.id !== 'image'),
+    [privateLibrary],
   );
 
   const editor = useEditor({
@@ -127,6 +129,10 @@ export function BlockEditor({
           f.type.startsWith('image/'),
         );
         if (files.length === 0) return false;
+        if (privateLibrary) {
+          toast.error('Откройте «Файлы и расположение» на странице материала в библиотеке.');
+          return true;
+        }
         void uploadAndInsert(view, files);
         return true;
       },
@@ -136,6 +142,10 @@ export function BlockEditor({
           f.type.startsWith('image/'),
         );
         if (files.length === 0) return false;
+        if (privateLibrary) {
+          toast.error('Откройте «Файлы и расположение» на странице материала в библиотеке.');
+          return true;
+        }
         const at = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos;
         void uploadAndInsert(view, files, at);
         return true;

@@ -1,6 +1,11 @@
 'use client';
 
-import { type Category, type CategoryTreeNode, slugify } from '@skytech/contracts';
+import {
+  flattenCategories,
+  type Category,
+  type CategoryTreeNode,
+  slugify,
+} from '@skytech/contracts';
 import {
   CornerDownRightIcon,
   FolderTreeIcon,
@@ -36,7 +41,7 @@ export function CategoriesManager({ tree }: { tree: CategoryTreeNode[] }) {
       <span className="text-xs text-muted-foreground tabular-nums">{c.articleCount} опубл.</span>
       {manage ? (
         <div className="flex gap-1">
-          {!child ? (
+          {
             <Button
               variant="ghost"
               size="icon-sm"
@@ -48,7 +53,7 @@ export function CategoriesManager({ tree }: { tree: CategoryTreeNode[] }) {
             >
               <PlusIcon />
             </Button>
-          ) : null}
+          }
           <Button
             variant="ghost"
             size="icon-sm"
@@ -95,7 +100,7 @@ export function CategoriesManager({ tree }: { tree: CategoryTreeNode[] }) {
         />
       ) : (
         <ul className="divide-y rounded-xl border bg-card">
-          {tree.map((root) => [row(root, false), ...root.children.map((c) => row(c, true))])}
+          {flattenCategories(tree).map((c) => row(c, !!c.parentId))}
         </ul>
       )}
       {editing ? (
@@ -142,9 +147,13 @@ function CategoryDialog({
   const [description, setDescription] = useState(initial?.description ?? '');
   const [sortOrder, setSortOrder] = useState(initial?.sortOrder ?? 0);
   const { run, busy, errors } = useMutation();
-  const hasChildren = initial
-    ? roots.some((r) => r.id === initial.id && r.children.length > 0)
-    : false;
+  const invalid = new Set(
+    initial
+      ? flattenCategories(roots)
+          .filter((c) => c.id === initial.id)
+          .flatMap((c) => flattenCategories([c]).map((x) => x.id))
+      : [],
+  );
 
   const submit = async (e: SubmitEvent) => {
     e.preventDefault();
@@ -192,30 +201,20 @@ function CategoryDialog({
               }}
             />
           </Field>
-          <Field
-            label="Родительская категория"
-            htmlFor="cat-parent"
-            error={errors.parentId}
-            hint={
-              hasChildren
-                ? 'У категории есть подкатегории — она остаётся верхнего уровня.'
-                : undefined
-            }
-          >
+          <Field label="Родительская категория" htmlFor="cat-parent" error={errors.parentId}>
             <NativeSelect
               id="cat-parent"
               value={parentId ?? ''}
-              disabled={hasChildren}
               onChange={(e) => {
                 setParentId(e.target.value || null);
               }}
             >
               <option value="">— Верхний уровень —</option>
-              {roots
-                .filter((r) => r.id !== initial?.id)
+              {flattenCategories(roots)
+                .filter((r) => !invalid.has(r.id))
                 .map((r) => (
                   <option key={r.id} value={r.id}>
-                    {r.name}
+                    {r.path}
                   </option>
                 ))}
             </NativeSelect>

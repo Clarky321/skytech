@@ -26,7 +26,11 @@ export function LoginForm() {
       await api('/admin/auth/login', { method: 'POST', body: values });
       // Only internal admin paths are accepted as a return target (no open redirect).
       const next = params.get('next');
-      router.replace(next?.startsWith('/admin') && !next.startsWith('//') ? next : '/admin');
+      router.replace(
+        next && (next === '/learning' || /^\/admin(?:\/[a-zA-Z0-9/-]*)?$/.test(next))
+          ? next
+          : '/admin',
+      );
       router.refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Не удалось войти');
