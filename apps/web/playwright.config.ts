@@ -38,7 +38,7 @@ export default defineConfig({
       stderr: 'pipe',
     },
     {
-      command: 'pnpm exec next build && pnpm exec next start --port 3100',
+      command: 'pnpm exec next build && pnpm exec next start --hostname 127.0.0.1 --port 3100',
       url: E2E.webUrl,
       env: webEnv,
       reuseExistingServer: false,

@@ -189,6 +189,11 @@ test('admin writes, saves, previews and publishes a technical article', async ({
   // Listed on the category page.
   await anon.page.goto('/category/networks');
   await expect(anon.page.getByRole('link', { name: TITLE })).toBeVisible();
+  await anon.page.getByRole('link', { name: 'Версия раздела для печати' }).click();
+  const printed = anon.page
+    .locator('.print-reader article')
+    .filter({ has: anon.page.getByRole('heading', { name: TITLE, exact: true }) });
+  await expect(printed.locator('figure.doc-image img')).toHaveAttribute('alt', 'Окно свойств IPv4');
   await anon.context.close();
 });
 

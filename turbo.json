@@ -14,9 +14,11 @@
       "dependsOn": ["^build"]
     },
     "test": {
+      "env": ["TEST_DATABASE_URL", "TEST_S3_BUCKET"],
       "dependsOn": ["^build"]
     },
     "dev": {
+      "passThroughEnv": ["API_BIND_ADDRESS"],
       "dependsOn": ["^build"],
       "cache": false,
       "persistent": true

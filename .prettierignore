@@ -10,3 +10,5 @@ apps/api/drizzle
 .next-e2e
 test-results
 playwright-report
+# Local VS Code preferences are managed by the developer.
+.vscode/settings.json
