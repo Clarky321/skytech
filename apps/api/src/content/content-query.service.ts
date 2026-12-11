@@ -26,6 +26,7 @@ export function contentPath(type: ContentType, slug: string): string {
 }
 
 export interface PublishedFilter {
+  updatesOnly?: boolean;
   categoryIds?: string[];
   tagId?: string;
   authorId?: string;
@@ -50,6 +51,8 @@ export class ContentQueryService {
     filter: PublishedFilter = {},
   ): Promise<Paginated<ArticleCard>> {
     const conditions: SQL[] = [eq(content.status, 'published'), eq(content.type, 'article')];
+    if (filter.updatesOnly)
+      conditions.push(sql`${content.updatedContentAt} > ${content.publishedAt}`);
     if (filter.categoryIds) {
       if (filter.categoryIds.length === 0) return { items: [], page, pageSize, total: 0 };
       conditions.push(inArray(contentRevisions.categoryId, filter.categoryIds));
@@ -67,7 +70,10 @@ export class ContentQueryService {
         .from(content)
         .innerJoin(contentRevisions, eq(contentRevisions.id, content.publishedRevisionId))
         .where(where)
-        .orderBy(desc(content.publishedAt), desc(content.id))
+        .orderBy(
+          desc(filter.updatesOnly ? content.updatedContentAt : content.publishedAt),
+          desc(content.id),
+        )
         .limit(pageSize)
         .offset((page - 1) * pageSize),
       this.db

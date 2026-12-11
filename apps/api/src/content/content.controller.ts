@@ -44,7 +44,7 @@ import {
 import { notFound } from '../platform/problem.js';
 import { ZodPipe } from '../platform/zod.pipe.js';
 import { TaxonomyService } from '../taxonomy/taxonomy.service.js';
-import { ContentQueryService } from './content-query.service.js';
+import { ContentQueryService, type PublishedFilter } from './content-query.service.js';
 import { ContentService } from './content.service.js';
 
 const idPipe = new ZodPipe(z.uuid());
@@ -203,6 +203,7 @@ export class ContentAdminController {
 }
 
 const articleListQuery = pageQuerySchema.extend({
+  feed: z.enum(['latest', 'updates']).optional(),
   category: slugSchema.optional(),
   tag: slugSchema.optional(),
   author: slugSchema.optional(),
@@ -222,7 +223,7 @@ export class ContentPublicController {
   async articles(
     @Query(new ZodPipe(articleListQuery)) q: z.infer<typeof articleListQuery>,
   ): Promise<Paginated<ArticleCard>> {
-    const filter: { categoryIds?: string[]; tagId?: string; authorId?: string } = {};
+    const filter: PublishedFilter = { updatesOnly: q.feed === 'updates' };
     if (q.category) {
       const category = await this.taxonomy.categoryBySlug(q.category);
       filter.categoryIds = category ? [category.id, ...category.childIds] : [];

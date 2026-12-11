@@ -6,30 +6,36 @@ import { EmptyState } from '@/components/ui/misc';
 import { publicApi } from '@/lib/api/server';
 import { parsePage } from '@/lib/utils';
 
-export const metadata: Metadata = {
-  title: 'Все статьи',
-  description: 'Все технические статьи и инструкции SkyTech.',
-  alternates: { canonical: '/articles' },
-};
+type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
+const blogUrl = '/articles?view=blog';
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  const blog = (await searchParams).view === 'blog';
+  return {
+    title: blog ? 'IT-блог' : 'Все статьи',
+    alternates: { canonical: blog ? blogUrl : '/articles' },
+  };
+}
 
 const PAGE_SIZE = 12;
 
-export default async function ArticlesPage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
-  const page = parsePage((await searchParams).page);
+export default async function ArticlesPage({ searchParams }: Props) {
+  const params = await searchParams;
+  const blog = params.view === 'blog';
+  const page = parsePage(params.page);
   const data = await publicApi<Paginated<Card>>(
-    `/v1/articles?page=${String(page)}&pageSize=${String(PAGE_SIZE)}`,
+    `/v1/articles?page=${String(page)}&pageSize=${String(PAGE_SIZE)}${blog ? '&category=it-blog' : ''}`,
   );
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
       <PageHeading
         eyebrow="Библиотека"
-        title="Все статьи"
-        description="Практические инструкции и разборы — от новых к старым."
+        title={blog ? 'IT-блог' : 'Все статьи'}
+        description={
+          blog
+            ? 'Заметки инженеров и опыт эксплуатации.'
+            : 'Практические инструкции и разборы — от новых к старым.'
+        }
       />
       <div className="mt-8">
         {data && data.items.length > 0 ? (
@@ -46,7 +52,12 @@ export default async function ArticlesPage({
         )}
       </div>
       {data ? (
-        <Pagination page={page} total={data.total} pageSize={PAGE_SIZE} href={urls.articles} />
+        <Pagination
+          page={page}
+          total={data.total}
+          pageSize={PAGE_SIZE}
+          href={blog ? (p) => (p > 1 ? blogUrl + '&page=' + String(p) : blogUrl) : urls.articles}
+        />
       ) : null}
     </div>
   );

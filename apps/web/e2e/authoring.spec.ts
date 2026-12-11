@@ -1,5 +1,6 @@
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { E2E } from './env';
+import type { AdminContentDetail } from '@skytech/contracts';
 
 /**
  * The main scenario of the first vertical slice:
@@ -194,6 +195,39 @@ test('admin writes, saves, previews and publishes a technical article', async ({
     .locator('.print-reader article')
     .filter({ has: anon.page.getByRole('heading', { name: TITLE, exact: true }) });
   await expect(printed.locator('figure.doc-image img')).toHaveAttribute('alt', 'Окно свойств IPv4');
+
+  const headers = { Origin: E2E.webUrl };
+  const blogCategory = await page.request.post('/api/admin/categories', {
+    headers,
+    data: { name: 'IT-блог', slug: 'it-blog' },
+  });
+  expect(blogCategory.status()).toBe(201);
+  const apiUrl = '/api' + new URL(editorUrl).pathname;
+  const detail = (await (await page.request.get(apiUrl)).json()) as AdminContentDetail;
+  const category = (await blogCategory.json()) as { id: string };
+  const saved = await page.request.put(apiUrl + '/draft', {
+    headers,
+    data: { ...detail.draft, categoryId: category.id, version: detail.version },
+  });
+  expect(saved.ok()).toBe(true);
+  await anon.page.goto('/articles?view=blog');
+  await expect(anon.page.getByRole('link', { name: TITLE })).toHaveCount(0);
+  const next = (await saved.json()) as AdminContentDetail;
+  expect(
+    (
+      await page.request.post(apiUrl + '/publish', { headers, data: { version: next.version } })
+    ).ok(),
+  ).toBe(true);
+  await anon.page.reload();
+  await expect(anon.page.getByRole('link', { name: TITLE })).toBeVisible();
+  await anon.page.goto('/');
+  await expect(
+    anon.page.getByRole('region', { name: 'Недавно обновлены' }).getByRole('link', { name: TITLE }),
+  ).toBeVisible();
+  await anon.page.getByRole('button', { name: 'Тема оформления' }).click();
+  await anon.page.getByRole('menuitem', { name: 'Тёмная' }).click();
+  await anon.page.reload();
+  await expect(anon.page.locator('html')).toHaveClass(/dark/);
   await anon.context.close();
 });
 

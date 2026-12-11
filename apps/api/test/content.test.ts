@@ -181,10 +181,14 @@ describe('authoring flow', () => {
         .expect(200)
     ).body as AdminContentDetail;
     const renamed = await saveDraft(editor, published, { slug: 'new-slug' });
+    const before = await ctx.http().get('/api/v1/articles?feed=updates').expect(200);
+    expect(before.body.items).toEqual([]);
     await editor
       .post(`/api/admin/content/${created.id}/publish`, { version: renamed.version })
       .expect(200);
 
+    const feed = await ctx.http().get('/api/v1/articles?feed=updates').expect(200);
+    expect(feed.body.items).toMatchObject([{ slug: 'new-slug' }]);
     const old = await ctx.http().get('/api/v1/articles/old-slug').expect(200);
     expect(old.body).toEqual({ kind: 'redirect', location: '/articles/new-slug' });
     await ctx.http().get('/api/v1/articles/new-slug').expect(200);

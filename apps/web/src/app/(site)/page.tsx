@@ -4,12 +4,13 @@ import Link from 'next/link';
 import { ArticleCard } from '@/components/site/article-card';
 import { EmptyState } from '@/components/ui/misc';
 import { publicApi } from '@/lib/api/server';
-import { plural } from '@/lib/utils';
+import { formatDate, plural } from '@/lib/utils';
 
 export default async function HomePage() {
-  const [latest, categories] = await Promise.all([
+  const [latest, categories, updates] = await Promise.all([
     publicApi<Paginated<Card>>('/v1/articles?pageSize=7'),
     publicApi<CategoryTreeNode[]>('/v1/categories'),
+    publicApi<Paginated<Card>>('/v1/articles?feed=updates&pageSize=5'),
   ]);
   const [featured, ...rest] = latest?.items ?? [];
 
@@ -33,6 +34,7 @@ export default async function HomePage() {
           [
             ['/articles', 'База знаний', 'Статьи и инструкции'],
             ['/learning', 'Обучение', 'Модули и проверка знаний'],
+            ['/articles?view=blog', 'IT-блог', 'Заметки и опыт редакции'],
             ['/learning?view=practicum', 'Яндекс Практикум', 'Дерево материалов'],
             ['/learning?view=commands', 'Команды', 'Синтаксис и примеры'],
             ['/tools', 'Инструменты', 'Расчёты и модели'],
@@ -76,6 +78,28 @@ export default async function HomePage() {
         )}
       </section>
 
+      {updates?.items.length ? (
+        <section className="border-t py-10" aria-labelledby="updated">
+          <h2 id="updated" className="mb-3 text-2xl font-bold tracking-tight">
+            Недавно обновлены
+          </h2>
+          <ul className="divide-y">
+            {updates.items.map((item) => (
+              <li
+                key={item.id}
+                className="flex flex-wrap items-baseline justify-between gap-2 py-3"
+              >
+                <Link href={'/articles/' + item.slug} className="font-medium hover:text-primary">
+                  {item.title}
+                </Link>
+                <time className="text-sm text-muted-foreground" dateTime={item.updatedContentAt}>
+                  {formatDate(item.updatedContentAt)}
+                </time>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       {categories && categories.length > 0 ? (
         <section className="border-t py-10" aria-labelledby="sections">
           <h2 id="sections" className="mb-6 text-2xl font-bold tracking-tight">
