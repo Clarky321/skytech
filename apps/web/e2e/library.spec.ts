@@ -37,7 +37,10 @@ test('private lesson, scoped search, download, bookmarks and A4 printing', async
   await page.getByRole('button', { name: 'В избранное' }).click();
   await page.goto('/learning?view=favorites');
   await page.getByRole('link', { name: 'Проверка изоляции библиотеки' }).click();
-  await page.getByRole('link', { name: 'Команды', exact: true }).click();
+  await expect(page).toHaveURL(url);
+  const lessonTabs = page.getByRole('navigation', { name: 'Части урока' });
+  await lessonTabs.getByRole('link', { name: 'Команды', exact: true }).click();
+  await expect(page).toHaveURL((current) => current.searchParams.get('part') === 'Команды');
   await expect(page.locator('.article-body pre')).toContainText('Get-Date');
   await page.goto(url);
   const dir = process.env.SKYTECH_LOCAL_QA;

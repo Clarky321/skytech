@@ -17,6 +17,7 @@ next-env.d.ts
 !.env.example
 
 # logs
+/.skytech-dev/
 *.log
 npm-debug.log*
 pnpm-debug.log*

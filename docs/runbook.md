@@ -2,18 +2,42 @@
 
 Учебный раздел открывается на [localhost:3000/learning](http://localhost:3000/learning). Для существующей установки используйте действующую базу. [Руководство редактора](USER_GUIDE.md), [повторный импорт](migration/MIGRATION_PLAN.md) и [резервное копирование](DEPLOYMENT.md) описывают работу с закрытым контентом.
 
-Команды проверены в Windows PowerShell; в bash они те же.
+Команды pnpm работают в Windows PowerShell и bash.
 
 ## Требования
 
 - Node.js 24 LTS, pnpm (`corepack enable` — версия берётся из `package.json`).
 - Docker Desktop (Engine запущен).
 
-## Первый запуск
+## Управление проектом в Windows
+
+Откройте PowerShell в корне проекта.
+
+```powershell
+.\scripts\dev.ps1 start          # подготовка .env, Docker, миграции, запуск web и API
+.\scripts\dev.ps1 start -Worker  # также включить плановые публикации
+.\scripts\dev.ps1 status         # готовность сайта, API и статус контейнеров
+.\scripts\dev.ps1 logs -Follow   # следить за выводом web и API
+.\scripts\dev.ps1 logs -Log dev-error -Tail 30
+.\scripts\dev.ps1 logs -Log worker
+.\scripts\dev.ps1 logs -Log docker -Tail 50
+.\scripts\dev.ps1 check          # формат, lint, типы, тесты и production-сборка
+.\scripts\dev.ps1 e2e            # Chromium и сценарии Playwright
+.\scripts\dev.ps1 restart -KeepInfra
+.\scripts\dev.ps1 stop           # приложения и Docker-сервисы с сохранением томов
+```
+
+`start` копирует шаблон только при отсутствии `.env`, устанавливает зависимости при первом запуске и ждёт готовности API и главной. Docker Desktop запускается при необходимости. Открывайте сайт по адресу [http://localhost:3000](http://localhost:3000), чтобы адрес совпадал с `APP_ORIGIN`. Параметр `-TimeoutSeconds` позволяет увеличить время ожидания на медленном диске или при первом запуске Docker.
+
+`stop` завершает процессы приложений, запущенные этим скриптом, и останавливает PostgreSQL, Redis и MinIO. `-KeepInfra` оставляет контейнеры запущенными. `restart` сохраняет выбор worker от предыдущего запуска. Если порт занят сервером, запущенным вручную, завершите его в исходном терминале. Логи и сведения о процессах находятся в локальном каталоге `.skytech-dev/`.
+
+`check` запускает тесты с отдельной базой `skytech_test`. `e2e` использует `skytech_e2e` и порты 3100/4100. Подготовка тестов пересоздаёт схему в этих тестовых базах. Для специального прогона миграции используйте отдельное тестовое окружение по [отчёту](TEST_REPORT.md).
+
+## Первый запуск вручную
 
 ```powershell
 pnpm install
-Copy-Item .env.example .env        # локальные настройки (в git не попадает)
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
 pnpm infra:up                      # PostgreSQL 17, Redis 7, MinIO (+ политика бакетов)
 pnpm db:migrate                    # применить миграции (drizzle-kit migrate)
 pnpm user:create --email admin@skytech.local --name "Администратор" --role admin
@@ -39,7 +63,7 @@ pnpm dev:worker
 | Задать свой пароль (без эха) | `"пароль-не-короче-12" \| pnpm user:create … --password-stdin`       |
 | Сбросить пароль              | `pnpm user:reset-password --email …` (все сеансы завершаются)        |
 
-Публичной регистрации нет. Пароли хранятся как Argon2id, сессии — как SHA-256 токена.
+Публичной регистрации нет. Пароли хранятся как Argon2id, сессии — как SHA-256 токена. Сотрудник может сменить временный пароль в [профиле](http://localhost:3000/admin/profile).
 
 ## Первая статья
 

@@ -2,7 +2,7 @@
 
 ## Запуск
 
-Используйте Node 24, pnpm из packageManager и Docker Desktop. В корне выполните:
+Используйте Node 24, pnpm из packageManager и Docker Desktop. На Windows из корня проекта запустите `.\scripts\dev.ps1 start`. Команды проверки, остановки и просмотра логов приведены в [runbook](runbook.md). Для запуска отдельных компонентов вручную выполните:
 
 ```powershell
 pnpm install --frozen-lockfile
