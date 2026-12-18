@@ -1,6 +1,11 @@
 {
   "$schema": "https://json.schemastore.org/tsconfig",
   "display": "SkyTech base",
+  "watchOptions": {
+    "watchFile": "dynamicPriorityPolling",
+    "watchDirectory": "dynamicPriorityPolling",
+    "excludeDirectories": ["**/.next", "**/.next-e2e", "**/.turbo", "**/.git"]
+  },
   "compilerOptions": {
     "target": "ES2024",
     "lib": ["ES2024"],
