@@ -9,6 +9,7 @@ import {
 export interface WorkflowSubject {
   status: ContentStatus;
   sourceKey?: string | null;
+  importHash?: string | null;
   createdBy: string | null;
   draftRevisionId: string | null;
   publishedRevisionId: string | null;
@@ -68,7 +69,9 @@ export function allowedActions(actor: WorkflowActor, subject: WorkflowSubject): 
       actions.push('restore');
       if (
         hasPermission(actor.role, 'content.delete') &&
-        (!subject.sourceKey || subject.sourceKey.startsWith('workspace:'))
+        (!subject.sourceKey ||
+          subject.sourceKey.startsWith('workspace:') ||
+          subject.importHash === null)
       )
         actions.push('delete');
     }

@@ -20,7 +20,7 @@ import {
   type RevisionSummary,
   slugify,
 } from '@skytech/contracts';
-import { and, count, desc, eq, ilike, inArray, lte, ne, type SQL } from 'drizzle-orm';
+import { and, count, desc, eq, ilike, inArray, lte, ne, sql, type SQL } from 'drizzle-orm';
 import { AuditService } from '../audit/audit.service.js';
 import { OutboxService } from '../audit/outbox.service.js';
 import { AuthorsService } from '../authors/authors.service.js';
@@ -170,26 +170,49 @@ export class ContentService {
   ): Promise<AdminContentDetail> {
     if (
       !hasPermission(user.role, 'content.create') ||
-      (input.staffOnly && !hasPermission(user.role, 'content.edit_any'))
+      ((input.staffOnly || input.library) && !hasPermission(user.role, 'content.edit_any'))
     )
       throw forbidden();
     const row = await this.db.transaction(async (tx) => {
       const ownAuthor = await this.authors.byUserId(user.id, tx);
       const slug = await this.freeSlug(tx, input.type, slugify(input.title) || 'novyy-material');
       const key = randomUUID();
-      const library = input.staffOnly
-        ? {
-            source: 'workspace' as const,
-            key,
-            order: 0,
-            path: [],
-            files: [],
-            kind: 'page' as const,
-            difficulty: '',
-            sourceVersion: '1',
-            sourceTitle: input.title || slug,
-          }
-        : null;
+      const placement = input.library;
+      const source = placement?.source ?? 'workspace';
+      const path = placement?.path ?? [];
+      let order = placement?.order ?? 0;
+      if (placement) {
+        if (!input.title) throw unprocessable('Укажите название учебного материала');
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${source},1))`);
+        const siblings = await tx
+          .select({ meta: content.library, title: contentRevisions.title })
+          .from(content)
+          .innerJoin(contentRevisions, eq(content.draftRevisionId, contentRevisions.id))
+          .where(
+            and(
+              sql`${content.library}->>'source'=${source}`,
+              sql`${content.library}->'path'=${JSON.stringify(path)}::jsonb`,
+            ),
+          );
+        if (siblings.some((s) => (s.meta?.sourceTitle ?? s.title) === input.title))
+          throw conflict('В этом разделе уже есть материал с таким названием');
+        if (placement.order === undefined)
+          order = Math.min(100000, Math.max(-1, ...siblings.map((s) => s.meta?.order ?? 0)) + 1);
+      }
+      const library =
+        input.staffOnly || placement
+          ? {
+              source,
+              key,
+              order,
+              path,
+              files: [],
+              kind: placement?.kind ?? ('page' as const),
+              difficulty: '',
+              sourceVersion: '1',
+              sourceTitle: input.title || slug,
+            }
+          : null;
       const [created] = await tx
         .insert(content)
         .values({
@@ -197,7 +220,7 @@ export class ContentService {
           slug,
           createdBy: user.id,
           library,
-          sourceKey: library ? 'workspace:' + key : null,
+          sourceKey: library ? source + ':' + key : null,
         })
         .returning();
       if (!created) throw new Error('content insert returned no row');
@@ -236,7 +259,12 @@ export class ContentService {
         action: 'content.create',
         entityType: 'content',
         entityId: created.id,
-        diff: { type: input.type, title: input.title, slug },
+        diff: {
+          type: input.type,
+          title: input.title,
+          slug,
+          ...(library ? { library: { source, path, order, kind: library.kind } } : {}),
+        },
         ip,
       });
       return updated ?? created;
@@ -840,6 +868,9 @@ export class ContentService {
         seoDescription: revision.seoDescription,
       },
       privateLibrary: row.sourceKey !== null,
+      ...(row.library
+        ? { libraryPath: '/learning/' + row.library.source + '/' + row.library.key }
+        : {}),
       draftRevisionId: revision.id,
       publishedRevisionId: row.publishedRevisionId,
       publishedSlug: row.publishedSlug,

@@ -1,11 +1,8 @@
-import type { CategoryTreeNode } from '@skytech/contracts';
 import type { ReactNode } from 'react';
 import { SiteFooter } from './footer';
 import { SiteHeader } from './header';
-import { publicApi } from '@/lib/api/server';
 
-export async function SiteShell({ children }: { children: ReactNode }) {
-  const categories = (await publicApi<CategoryTreeNode[]>('/v1/categories')) ?? [];
+export function SiteShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col">
       <a
@@ -14,11 +11,11 @@ export async function SiteShell({ children }: { children: ReactNode }) {
       >
         К содержимому
       </a>
-      <SiteHeader categories={categories} />
+      <SiteHeader />
       <main id="main" className="flex-1">
         {children}
       </main>
-      <SiteFooter categories={categories} />
+      <SiteFooter />
     </div>
   );
 }

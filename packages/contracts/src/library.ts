@@ -60,3 +60,10 @@ export const libraryPlacementSchema = z.object({
   order: z.number().int().min(0).max(100000),
 });
 export type LibraryPlacement = z.infer<typeof libraryPlacementSchema>;
+
+export const libraryCreateSchema = libraryPlacementSchema.omit({ version: true }).extend({
+  source: libraryMetaSchema.shape.source,
+  kind: libraryMetaSchema.shape.kind,
+  order: libraryPlacementSchema.shape.order.optional(),
+});
+export type LibraryCreateInput = z.infer<typeof libraryCreateSchema>;

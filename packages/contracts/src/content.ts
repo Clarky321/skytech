@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { pageQuerySchema, slugSchema } from './common.js';
 import { documentInputSchema, type SkyDocument } from './document.js';
+import { libraryCreateSchema } from './library.js';
 
 export const CONTENT_TYPES = ['article', 'page'] as const;
 export type ContentType = (typeof CONTENT_TYPES)[number];
@@ -78,6 +79,7 @@ export const templates = {
 export type MaterialTemplate = keyof typeof templates;
 export const createContentSchema = z.object({
   staffOnly: z.boolean().optional(),
+  library: libraryCreateSchema.optional(),
   template: z.enum(Object.keys(templates) as [MaterialTemplate, ...MaterialTemplate[]]).optional(),
   type: z.enum(CONTENT_TYPES),
   title: z.string().trim().max(200).default(''),
@@ -154,6 +156,7 @@ export interface AdminContentListItem {
 
 export interface AdminContentDetail {
   privateLibrary?: boolean;
+  libraryPath?: string;
   id: string;
   type: ContentType;
   status: ContentStatus;

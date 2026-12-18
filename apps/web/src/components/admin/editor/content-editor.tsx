@@ -409,6 +409,19 @@ export function ContentEditor({
           <SaveIndicator state={save} />
 
           <div className="ml-auto flex items-center gap-2">
+            {detail.libraryPath && detail.status !== 'archived' ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  void ensureSaved().then((saved) => {
+                    if (saved?.libraryPath) window.location.assign(saved.libraryPath);
+                  });
+                }}
+              >
+                <ExternalLinkIcon /> В библиотеке
+              </Button>
+            ) : null}
             {liveUrl ? (
               <Button asChild variant="ghost" size="sm">
                 <a href={liveUrl} target="_blank" rel="noreferrer">

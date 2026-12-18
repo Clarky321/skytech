@@ -7,7 +7,16 @@ import { LibraryTree } from '@/components/site/library-tree';
 import { RememberLesson } from '@/components/site/library-controls';
 import { Bookmark, PrintButton } from '@/components/site/library-controls';
 import { adminApi, adminApiOrNull } from '@/lib/api/server';
-import { collections, kinds, readerPath, inBranch } from '@/lib/library';
+import {
+  collections,
+  kinds,
+  readerPath,
+  inBranch,
+  collectionPath,
+  newLibraryPath,
+  branchLabel,
+  branchDocument,
+} from '@/lib/library';
 export default async function Reader({
   params,
   searchParams,
@@ -31,14 +40,7 @@ export default async function Reader({
   if (!item) notFound();
   const { meta } = item;
   const group = catalog.filter((c) => c.meta.source === source);
-  const parents = meta.path.map((name, i) =>
-    group.find(
-      (c) =>
-        (c.meta.sourceTitle ?? c.title) === name &&
-        c.meta.path.length === i &&
-        inBranch(c, meta.path.slice(0, i)),
-    ),
-  );
+  const parents = meta.path.map((_, i) => branchDocument(group, meta.path.slice(0, i + 1)));
   const descendants = group.filter(
     (c) =>
       c.meta.path.length === meta.path.length + 1 &&
@@ -53,11 +55,16 @@ export default async function Reader({
   return (
     <main className="library-reader">
       <nav aria-label="Хлебные крошки" className="reader-crumbs">
-        <Link href={'/learning?view=' + source}>{collections[meta.source]}</Link>
+        <Link href="/learning">Обучение</Link>
+        {' / '}
+        <Link href={collectionPath(source)}>{collections[meta.source]}</Link>
         {meta.path.map((name, i) => (
           <span key={i}>
             {' '}
-            / {parents[i] ? <Link href={readerPath(parents[i])}>{name}</Link> : name}
+            /{' '}
+            <Link href={collectionPath(source, meta.path.slice(0, i + 1))}>
+              {parents[i]?.title ?? name}
+            </Link>
           </span>
         ))}
       </nav>
@@ -81,6 +88,9 @@ export default async function Reader({
             <Bookmark id={item.id} />
             <PrintButton />
             <Link href={'/admin/content/' + item.id}>Редактировать</Link>
+            <Link href={newLibraryPath(meta.source, [...meta.path, branchLabel(item)], 'page')}>
+              Добавить подраздел
+            </Link>
           </div>
           {item.parts.length > 0 && (
             <nav className="library-tabs" aria-label="Части урока">
@@ -119,6 +129,12 @@ export default async function Reader({
           {descendants.length > 0 && (
             <section>
               <h2>В разделе</h2>
+              <Link
+                className="reader-action"
+                href={collectionPath(source, [...meta.path, branchLabel(item)])}
+              >
+                Все темы раздела →
+              </Link>
               {descendants.map((c) => (
                 <Link className="library-row" key={c.id} href={readerPath(c)}>
                   {c.title}

@@ -2,25 +2,34 @@ import { notFound } from 'next/navigation';
 import type { LibraryCard, LibraryDetail } from '@skytech/contracts';
 import { ArticleBody } from '@/components/site/article-body';
 import { PrintButton } from '@/components/site/library-controls';
-import { filterLibrary, inBranch, collections } from '@/lib/library';
+import {
+  filterLibrary,
+  inBranch,
+  collections,
+  branchDocument,
+  readLibraryPath,
+} from '@/lib/library';
 import { adminApi } from '@/lib/api/server';
 export default async function PrintCollection({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string; parent?: string }>;
+  searchParams: Promise<{ view?: string; parent?: string; path?: string | string[] }>;
 }) {
-  const { view = 'academy', parent } = await searchParams;
+  const { view = 'academy', parent, path: requestedPath } = await searchParams;
   const cards = await adminApi<LibraryCard[]>('/admin/library/catalog');
-  const root = cards.find((c) => c.id === parent);
+  const path = readLibraryPath(requestedPath);
+  const viewCards = filterLibrary(cards, view);
+  const root = parent ? cards.find((c) => c.id === parent) : branchDocument(viewCards, path);
   if (parent && !root) notFound();
-  const selected = root
-    ? cards.filter(
-        (c) =>
-          c.id === root.id ||
-          (c.meta.source === root.meta.source &&
-            inBranch(c, [...root.meta.path, root.meta.sourceTitle ?? root.title])),
-      )
-    : filterLibrary(cards, view);
+  const selected =
+    parent && root
+      ? cards.filter(
+          (c) =>
+            c.id === root.id ||
+            (c.meta.source === root.meta.source &&
+              inBranch(c, [...root.meta.path, root.meta.sourceTitle ?? root.title])),
+        )
+      : viewCards.filter((c) => c.id === root?.id || inBranch(c, path));
   if (!selected.length) notFound();
   selected.sort(
     (a, b) =>
@@ -44,6 +53,7 @@ export default async function PrintCollection({
       <header className="library-heading">
         <h1>
           {root?.title ??
+            path[path.length - 1] ??
             (Object.hasOwn(collections, view)
               ? collections[view as keyof typeof collections]
               : 'Учебная подборка')}

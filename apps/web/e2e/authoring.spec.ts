@@ -221,9 +221,10 @@ test('admin writes, saves, previews and publishes a technical article', async ({
   await anon.page.reload();
   await expect(anon.page.getByRole('link', { name: TITLE })).toBeVisible();
   await anon.page.goto('/');
-  await expect(
-    anon.page.getByRole('region', { name: 'Недавно обновлены' }).getByRole('link', { name: TITLE }),
-  ).toBeVisible();
+  const updated = anon.page.getByRole('region', { name: 'Недавно обновлены' });
+  await expect(updated.getByRole('link', { name: TITLE })).not.toBeVisible();
+  await updated.locator('summary').click();
+  await expect(updated.getByRole('link', { name: TITLE })).toBeVisible();
   await anon.page.getByRole('button', { name: 'Тема оформления' }).click();
   await anon.page.getByRole('menuitem', { name: 'Тёмная' }).click();
   await anon.page.reload();

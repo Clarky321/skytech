@@ -40,7 +40,7 @@ export function LibraryManagement({ id, version, path, order }: Props) {
   return (
     <details className="library-settings">
       <summary>Файлы и расположение</summary>
-      <form action={(data) => submit(data, false)}>
+      <form id="library-settings" className="scroll-mt-24" action={(data) => submit(data, false)}>
         <label>
           Путь раздела, по одному уровню на строку
           <textarea name="path" defaultValue={path.join('\n')} />

@@ -26,6 +26,19 @@ test('private lesson, scoped search, download, bookmarks and A4 printing', async
     expect(login.ok()).toBe(true);
     if (account === E2E.author) expect((await page.request.get(file)).status()).toBe(403);
   }
+  await page.goto('/learning');
+  await expect(page.getByRole('heading', { name: 'Учебные направления' })).toBeVisible();
+  await page.locator('.learning-card').filter({ hasText: 'Академия инфраструктуры' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Академия инфраструктуры', exact: true }),
+  ).toBeVisible();
+  await page.locator('.learning-card').filter({ hasText: 'Учебный стенд' }).click();
+  await expect(page.getByRole('heading', { name: 'Темы раздела' })).toBeVisible();
+  await page
+    .locator('.learning-topic-list')
+    .getByRole('link', { name: /Проверка изоляции библиотеки/ })
+    .click();
+  await expect(page).toHaveURL(url);
   await page.goto('/search?q=' + encodeURIComponent('изоляции библиотеки'));
   await page.getByRole('link', { name: 'Проверка изоляции библиотеки' }).click();
   await expect(page.getByRole('heading', { name: 'Диагностика' })).toBeVisible();
@@ -69,4 +82,36 @@ test('private lesson, scoped search, download, bookmarks and A4 printing', async
     ...(dir && { path: join(dir, 'library-test.pdf') }),
   });
   expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
+});
+
+test('create a course and extend its nested topics from the catalog', async ({ page }) => {
+  const login = await page.request.post('/api/admin/auth/login', {
+    headers: { Origin: E2E.webUrl },
+    data: E2E.admin,
+  });
+  expect(login.ok()).toBe(true);
+  await page.goto('/learning?view=workspace');
+  await page.getByRole('link', { name: 'Добавить курс' }).click();
+  await expect(page.getByLabel('Коллекция')).toHaveValue('workspace');
+  await expect(page.getByLabel('Тип материала')).toHaveValue('module');
+  await page.getByLabel('Название').fill('Новый курс для проверки');
+  await page.getByRole('button', { name: 'Создать и открыть редактор' }).click();
+  await page.waitForURL(/\/admin\/content\/[0-9a-f-]{36}$/);
+  await page.getByRole('button', { name: 'В библиотеке' }).click();
+  await expect(page.getByRole('heading', { name: 'Новый курс для проверки' })).toBeVisible();
+  await page.getByRole('link', { name: 'Добавить подраздел' }).click();
+  await expect(page.getByLabel('Путь раздела')).toHaveValue('Новый курс для проверки');
+  await page.getByLabel('Название').fill('Новая тема для проверки');
+  await page.getByRole('button', { name: 'Создать и открыть редактор' }).click();
+  await page.waitForURL(/\/admin\/content\/[0-9a-f-]{36}$/);
+  await page.getByRole('button', { name: 'В библиотеке' }).click();
+  await expect(page.getByRole('heading', { name: 'Новая тема для проверки' })).toBeVisible();
+  await page
+    .getByRole('navigation', { name: 'Хлебные крошки' })
+    .getByRole('link', { name: 'Новый курс для проверки' })
+    .click();
+  await expect(page.getByRole('heading', { name: 'Темы раздела' })).toBeVisible();
+  await expect(
+    page.locator('.learning-topic-list').getByRole('link', { name: /Новая тема для проверки/ }),
+  ).toBeVisible();
 });

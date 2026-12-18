@@ -12,6 +12,55 @@ beforeEach(async () => {
   await resetState(ctx);
 });
 describe('closed editorial library', () => {
+  it('lets editors extend an existing collection with nested courses without exposing them publicly', async () => {
+    const editor = await signedIn(ctx, 'editor');
+    const author = await signedIn(ctx, 'author');
+    const input = {
+      type: 'page',
+      title: 'Пользовательский курс',
+      library: { source: 'practicum', path: ['Яндекс Практикум'], kind: 'module' },
+    };
+    await author.post('/api/admin/content', input).expect(403);
+    const course = (await editor.post('/api/admin/content', input).expect(201))
+      .body as AdminContentDetail;
+    expect(course.privateLibrary).toBe(true);
+    expect(course.libraryPath).toMatch(/^\/learning\/practicum\//);
+    expect(course.allowedActions).not.toContain('publish');
+    await editor.post('/api/admin/content', input).expect(409);
+    const material = (
+      await editor
+        .post('/api/admin/content', {
+          ...input,
+          title: 'Практическое задание',
+          library: { ...input.library, kind: 'lesson', path: ['Яндекс Практикум', input.title] },
+        })
+        .expect(201)
+    ).body as AdminContentDetail;
+    const result = (await editor.get('/api/admin/library/catalog').expect(200))
+      .body as LibraryCard[];
+    expect(result.find((card) => card.id === material.id)?.meta).toMatchObject({
+      source: 'practicum',
+      path: ['Яндекс Практикум', input.title],
+      kind: 'lesson',
+    });
+    await ctx
+      .http()
+      .get('/api/v1/pages/' + material.draft.slug)
+      .expect(404);
+    await editor
+      .put('/api/admin/library/' + course.id + '/location', {
+        version: course.version,
+        path: ['Новый раздел'],
+        order: 2,
+      })
+      .expect(200);
+    const moved = (await editor.get('/api/admin/library/catalog').expect(200))
+      .body as LibraryCard[];
+    expect(moved.find((card) => card.id === material.id)?.meta.path).toEqual([
+      'Новый раздел',
+      input.title,
+    ]);
+  });
   it('isolates private material across search, file upload, hierarchy and the CMS workflow', async () => {
     const editor = await signedIn(ctx, 'editor');
     const title = 'Уникальный закрытый справочник';
