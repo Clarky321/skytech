@@ -1,5 +1,7 @@
 # SkyTech.ru — инструкции для Claude Code
 
+Для объединённой библиотеки актуальны [ADR 0003](docs/adr/0003-private-learning-library.md), [дорожная карта](docs/ROADMAP.md) и [локальная приёмка](docs/TEST_REPORT.md). Исходные учебные материалы, дампы, персональные сведения и выгрузки остаются вне репозитория.
+
 Технический портал для системных администраторов и IT-инженеров: статьи, база знаний,
 документация, интерактивные IT-инструменты. Один разработчик + Claude Code.
 
@@ -13,6 +15,7 @@
 ## Стек (зафиксирован, см. ADR 0001)
 
 Node 24 LTS · pnpm (corepack) · Turborepo · TypeScript 6.0 (strict) · ESLint 9 + Prettier ·
+TipTap 3 (редактор) · Tailwind 4 + shadcn/ui (Radix) ·
 Vitest + Testing Library + Playwright · Next.js 16 (App Router, RSC) · NestJS 12 (ESM) ·
 PostgreSQL 17 + Drizzle · Redis 7 + BullMQ · S3 (MinIO в dev) · nginx · Docker Compose.
 
@@ -47,7 +50,14 @@ pnpm test             # Vitest во всех пакетах
 pnpm format           # Prettier --write
 pnpm check            # format:check + lint + typecheck + test + build (как CI)
 pnpm --filter @skytech/api test   # команда для одного пакета
+pnpm infra:up         # PostgreSQL, Redis, MinIO (нужно для API и интеграционных тестов)
+pnpm db:migrate | db:reset | db:seed
+pnpm user:create --email … --name … --role admin   # пароль печатается один раз
+pnpm dev:worker       # запланированные публикации
+pnpm e2e              # Playwright на изолированном стеке (3100/4100, БД skytech_e2e)
 ```
+
+Подробности — `docs/runbook.md`.
 
 ## Архитектурные инварианты (менять только через обсуждение + ADR)
 
@@ -56,8 +66,10 @@ pnpm --filter @skytech/api test   # команда для одного паке�
 3. Побочные эффекты (ревалидация, IndexNow, индексация, уведомления) — только через transactional outbox.
 4. Одна таблица `content` (`article`, `page`; позже `kb`, `doc_page`). Ревизии неизменяемы.
    Сайт читает только опубликованный снимок; правка не меняет сайт до публикации.
-5. Markdown — source of truth. HTML строит только `content-render` на сервере. Raw HTML запрещён, sanitize обязателен.
-6. Медиа только в S3, ссылки в Markdown — `media:ID`. Только JPEG/PNG/WebP/GIF ≤ 10 MB. SVG запрещён.
+5. Тело материала — **JSON-документ SkyTech** (строгое подмножество TipTap/ProseMirror, `documentSchema` в contracts, ADR 0002).
+   HTML строит только `content-render` на сервере (JSON → HAST → sanitize). Raw HTML запрещён. Markdown не хранится.
+6. Медиа только в S3 (загрузка через API: проверка сигнатуры → sharp → WebP без EXIF). В документе — `image.mediaId`, не URL.
+   Только JPEG/PNG/WebP/GIF ≤ 10 MB. SVG запрещён. Используемое медиа удалить нельзя (`revision_media`).
 7. Один origin: nginx `/api` → NestJS, остальное → Next.js. Админка — `/admin` в `apps/web`.
 8. Auth: серверные сессии (httpOnly, Secure, SameSite=Lax; в БД — хэш токена), Argon2id.
    **JWT для браузера не используется.** Deny-by-default, `@Public()` явно. Проверка прав — только backend.
@@ -91,6 +103,12 @@ OAuth, 2FA/TOTP, регистрация читателей, комментари
 lint, typecheck, test, build проходят · документация и `docs/progress.md` обновлены ·
 `git diff` проверен · нет случайных файлов и секретов · архитектурные инварианты соблюдены.
 Commit: `feat|fix|refactor|test|docs|chore(scope): ...` — один шаг = один commit.
+
+## Git (подробно — `docs/git-workflow.md`)
+
+`main` — стабильная (только PR), `develop` — разработка, шаг плана — ветка
+`feature/phase-<N>[.<M>]-<кратко>` от `develop`, PR в `develop` (squash).
+Ветки создаются при начале шага, не заранее. Force push в `main`/`develop` запрещён.
 
 ## Окружение разработчика
 
